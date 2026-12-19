@@ -1,0 +1,26 @@
+:root {
+  /* Palette from Andaaz Se design reference */
+  --cream: #f4ebdd;
+  --cream-soft: #faf5ec;
+  --forest: #263b2b;
+  --terracotta: #b65c36;
+  --terracotta-dark: #944829;
+  --gold: #d8b77b;
+  --charcoal: #292720;
+  --muted-ink: rgba(41, 39, 32, 0.72);
+  --border-sand: rgba(41, 39, 32, 0.14);
+  --white: #ffffff;
+
+  /* Typography */
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-editorial: "Playfair Display", Georgia, serif;
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Layout */
+  --gutter: clamp(1.25rem, 5vw, 4rem);
+  --section-space: clamp(4.5rem, 10vw, 8.5rem);
+  --maxw: 1280px;
+  --nav-h: 5rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

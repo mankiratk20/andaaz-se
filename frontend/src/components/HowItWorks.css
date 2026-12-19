@@ -1,0 +1,72 @@
+.how {
+  background: var(--forest);
+  color: var(--cream);
+}
+
+.how .label {
+  color: var(--gold);
+  margin-bottom: 1.75rem;
+}
+
+.how .h2 em {
+  color: var(--gold);
+}
+
+.how__title {
+  max-width: 16ch;
+}
+
+.how__steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  margin: clamp(3.5rem, 8vw, 6rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how__step {
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(216, 183, 123, 0.5);
+}
+
+.how__step:nth-child(2) { margin-top: clamp(1.5rem, 5vw, 4rem); }
+.how__step:nth-child(3) { margin-top: clamp(3rem, 10vw, 8rem); }
+
+.how__number {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(4.5rem, 10vw, 8rem);
+  line-height: 1;
+  color: var(--gold);
+}
+
+.how__icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-top: 1.5rem;
+  color: var(--terracotta);
+  stroke: var(--gold);
+}
+
+.how__step-title {
+  margin: 1rem 0 0.75rem;
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+}
+
+.how__step p {
+  max-width: 22rem;
+  color: rgba(244, 235, 221, 0.8);
+}
+
+@media (max-width: 800px) {
+  .how__steps {
+    grid-template-columns: 1fr;
+  }
+
+  .how__step:nth-child(n) {
+    margin-top: 0;
+  }
+}

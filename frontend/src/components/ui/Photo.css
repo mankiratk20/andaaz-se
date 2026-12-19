@@ -1,0 +1,25 @@
+.photo {
+  position: relative;
+  overflow: hidden;
+  background: var(--forest);
+  border-radius: 6px;
+}
+
+.photo--terracotta { background: var(--terracotta); }
+.photo--gold { background: var(--gold); }
+.photo--charcoal { background: var(--charcoal); }
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.15s var(--ease-out), clip-path 1.1s var(--ease-out);
+}
+
+.photo--wipe img {
+  clip-path: inset(0 0 100% 0);
+}
+
+.photo--wipe.is-visible img {
+  clip-path: inset(0 0 0% 0);
+}

@@ -1,0 +1,245 @@
+.share {
+  background: var(--charcoal);
+  color: var(--cream);
+}
+
+.share__grid {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  align-items: start;
+  gap: clamp(2.5rem, 6vw, 6rem);
+}
+
+.share .label {
+  color: var(--gold);
+  margin-bottom: 1.75rem;
+}
+
+.share .h2 em {
+  color: var(--gold);
+}
+
+.share__title {
+  margin-bottom: 1.75rem;
+}
+
+.share__copy {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 30rem;
+}
+
+.share__copy .lead {
+  color: rgba(244, 235, 221, 0.85);
+}
+
+.share__tips {
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.98rem;
+  color: rgba(244, 235, 221, 0.8);
+}
+
+.share__tips li {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.share__tips li::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: 0.7em;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+
+.uploader {
+  display: grid;
+  gap: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: 4px;
+  background: var(--cream);
+  color: var(--charcoal);
+}
+
+.uploader__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.uploader__hint {
+  font-size: 0.8rem;
+  color: rgba(41, 39, 32, 0.75);
+}
+
+.uploader__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.status__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--charcoal);
+  opacity: 0.35;
+}
+
+.status--selected .status__dot { background: var(--gold); opacity: 1; }
+.status--uploaded .status__dot,
+.status--completed .status__dot { background: var(--forest); opacity: 1; }
+.status--failed .status__dot { background: var(--terracotta); opacity: 1; }
+
+.status--uploading .status__dot,
+.status--processing .status__dot {
+  background: var(--terracotta);
+  opacity: 1;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% { transform: scale(1.5); opacity: 0.5; }
+}
+
+.dropzone {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.75rem;
+  min-height: 17rem;
+  padding: 2rem 1.25rem;
+  border: 1.5px dashed rgba(41, 39, 32, 0.4);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.5);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.3s, background-color 0.3s, transform 0.35s var(--ease-out);
+}
+
+.dropzone:hover,
+.dropzone.is-dragging {
+  border-color: var(--terracotta);
+  background: rgba(216, 183, 123, 0.28);
+}
+
+.dropzone.is-dragging {
+  border-style: solid;
+  transform: scale(1.01);
+}
+
+.dropzone__icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0.9rem;
+  border-radius: 50%;
+  background: var(--forest);
+  color: var(--gold);
+}
+
+.dropzone__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3vw, 1.7rem);
+  line-height: 1.2;
+}
+
+.dropzone__sub {
+  font-size: 0.92rem;
+  color: rgba(41, 39, 32, 0.8);
+}
+
+.dropzone__browse {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+
+.preview {
+  display: grid;
+  gap: 1rem;
+}
+
+.preview__frame {
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--charcoal);
+}
+
+.preview__frame video {
+  width: 100%;
+  max-height: min(50vh, 26rem);
+  background: #000;
+  object-fit: contain;
+}
+
+.preview__audio {
+  padding: 1.5rem;
+  background: var(--charcoal);
+  border-radius: 4px;
+}
+
+.preview__audio audio {
+  width: 100%;
+}
+
+.preview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.preview__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.preview__details {
+  font-size: 0.88rem;
+  color: rgba(41, 39, 32, 0.75);
+}
+
+.field-error {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--terracotta);
+  background: rgba(182, 92, 54, 0.1);
+  font-size: 0.92rem;
+}
+
+.spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid rgba(41, 39, 32, 0.2);
+  border-top-color: var(--terracotta);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 900px) {
+  .share__grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .dropzone { min-height: 14rem; }
+}

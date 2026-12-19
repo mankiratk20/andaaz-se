@@ -1,0 +1,18 @@
+[
+  {
+    "ParameterKey": "ExistingMediaBucketName",
+    "ParameterValue": "andaaz-se-media-2026-5421"
+  },
+  {
+    "ParameterKey": "VpcId",
+    "ParameterValue": "vpc-07c5c58711d064b84"
+  },
+  {
+    "ParameterKey": "SubnetIds",
+    "ParameterValue": "subnet-06c95bcb584d959d9,subnet-00f9b8ad1e833d1e3,subnet-0a7d87e2eb1454e91"
+  },
+  {
+    "ParameterKey": "ImageTag",
+    "ParameterValue": "latest"
+  }
+]

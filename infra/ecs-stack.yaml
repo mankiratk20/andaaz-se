@@ -1,0 +1,303 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Andaaz Se — CloudFront-Free Production AWS Infrastructure (eu-north-1).
+  Provisions DynamoDB persistence tables, CloudWatch LogGroup, least-privilege ECS
+  Task/Execution IAM roles, and an ECS Fargate service behind an internet-facing
+  Application Load Balancer serving both FastAPI (`/api/*`) and the React SPA.
+  Reuses existing ECR repository `andaaz-se-backend` and private S3 bucket
+  `andaaz-se-media-2026-5421`. Amazon Bedrock and CloudFront are disabled/excluded.
+
+Parameters:
+  ExistingMediaBucketName:
+    Type: String
+    Default: andaaz-se-media-2026-5421
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC ID for ALB and ECS Fargate tasks
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two public subnets for the Application Load Balancer and Fargate service
+  CorsOrigins:
+    Type: String
+    Default: ""
+    Description: Optional extra comma-separated CORS origins (ALB URL is included automatically)
+  ImageTag:
+    Type: String
+    Default: latest
+    Description: Docker image tag pushed to ECR
+
+Conditions:
+  HasExtraCorsOrigins: !Not [!Equals [!Ref CorsOrigins, ""]]
+
+Resources:
+  # 1. Amazon DynamoDB Tables (Recipes, Processing Jobs, Ingredient Analyses)
+  # Existing ECR repository `andaaz-se-backend` and S3 bucket `andaaz-se-media-2026-5421` are reused.
+  RecipesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: andaaz_se_recipes
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: recipe_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: recipe_id
+          KeyType: HASH
+
+  JobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: andaaz_se_processing_jobs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: job_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: job_id
+          KeyType: HASH
+
+  IngredientAnalysesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: andaaz_se_ingredient_analyses
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: analysis_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: analysis_id
+          KeyType: HASH
+
+  # 2. Amazon CloudWatch LogGroup
+  BackendLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/andaaz-se/backend
+      RetentionInDays: 14
+
+  # 3. Least-Privilege IAM Roles for ECS Fargate
+  EcsTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: andaaz-se-ecs-execution-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+
+  EcsTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: andaaz-se-ecs-task-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AndaazSeBackendAppPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: PrivateMediaBucketAccess
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                  - s3:DeleteObject
+                  - s3:HeadBucket
+                  - s3:ListBucket
+                Resource:
+                  - !Sub "arn:aws:s3:::${ExistingMediaBucketName}"
+                  - !Sub "arn:aws:s3:::${ExistingMediaBucketName}/*"
+              - Sid: DynamoDBAppTablesAccess
+                Effect: Allow
+                Action:
+                  - dynamodb:PutItem
+                  - dynamodb:GetItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Scan
+                  - dynamodb:Query
+                  - dynamodb:DescribeTable
+                Resource:
+                  - !GetAtt RecipesTable.Arn
+                  - !GetAtt JobsTable.Arn
+                  - !GetAtt IngredientAnalysesTable.Arn
+              - Sid: CloudWatchAppLogsAccess
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/andaaz-se/backend"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/andaaz-se/backend:*"
+
+  # 4. Networking & Internet-Facing Application Load Balancer
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow HTTP traffic to Andaaz Se ALB
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+
+  EcsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow traffic from ALB to FastAPI on port 8000
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          SourceSecurityGroupId: !Ref AlbSecurityGroup
+
+  BackendLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: andaaz-se-backend-alb
+      Scheme: internet-facing
+      Type: application
+      Subnets: !Ref SubnetIds
+      SecurityGroups:
+        - !Ref AlbSecurityGroup
+      LoadBalancerAttributes:
+        - Key: idle_timeout.timeout_seconds
+          Value: '120'
+
+  BackendTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: andaaz-se-backend-tg
+      Port: 8000
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: !Ref VpcId
+      HealthCheckPath: /api/health
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 10
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher:
+        HttpCode: '200'
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: '15'
+
+  BackendHttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref BackendLoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref BackendTargetGroup
+
+  # 5. ECS Cluster, TaskDefinition & Fargate Service (Frontend + FastAPI single container)
+  BackendCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: andaaz-se-cluster
+
+  BackendTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: andaaz-se-backend
+      Cpu: '1024'
+      Memory: '2048'
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      ExecutionRoleArn: !GetAtt EcsTaskExecutionRole.Arn
+      TaskRoleArn: !GetAtt EcsTaskRole.Arn
+      ContainerDefinitions:
+        - Name: api
+          Image: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/andaaz-se-backend:${ImageTag}"
+          Essential: true
+          PortMappings:
+            - ContainerPort: 8000
+          Environment:
+            - Name: APP_MODE
+              Value: aws
+            - Name: AWS_REGION
+              Value: !Ref AWS::Region
+            - Name: ENABLE_S3
+              Value: "true"
+            - Name: S3_BUCKET_NAME
+              Value: !Ref ExistingMediaBucketName
+            - Name: ENABLE_DYNAMODB
+              Value: "true"
+            - Name: DYNAMODB_RECIPES_TABLE
+              Value: !Ref RecipesTable
+            - Name: DYNAMODB_JOBS_TABLE
+              Value: !Ref JobsTable
+            - Name: DYNAMODB_INGREDIENTS_TABLE
+              Value: !Ref IngredientAnalysesTable
+            - Name: ENABLE_BEDROCK
+              Value: "false"
+            - Name: ENABLE_WISPR_FLOW_SDK
+              Value: "false"
+            - Name: ENABLE_CLOUDWATCH_LOGS
+              Value: "true"
+            - Name: CLOUDWATCH_LOG_GROUP
+              Value: !Ref BackendLogGroup
+            - Name: CORS_ORIGINS
+              Value: !If
+                - HasExtraCorsOrigins
+                - !Sub "http://${BackendLoadBalancer.DNSName},${CorsOrigins}"
+                - !Sub "http://${BackendLoadBalancer.DNSName}"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref BackendLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+
+  BackendService:
+    Type: AWS::ECS::Service
+    DependsOn: BackendHttpListener
+    Properties:
+      ServiceName: andaaz-se-backend-service
+      Cluster: !Ref BackendCluster
+      TaskDefinition: !Ref BackendTaskDefinition
+      DesiredCount: 1
+      LaunchType: FARGATE
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          SecurityGroups:
+            - !Ref EcsSecurityGroup
+          Subnets: !Ref SubnetIds
+      LoadBalancers:
+        - ContainerName: api
+          ContainerPort: 8000
+          TargetGroupArn: !Ref BackendTargetGroup
+
+Outputs:
+  AppLiveUrl:
+    Value: !Sub "http://${BackendLoadBalancer.DNSName}"
+  BackendApiUrl:
+    Value: !Sub "http://${BackendLoadBalancer.DNSName}"
+  EcrRepositoryUri:
+    Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/andaaz-se-backend"
+  RecipesTableName:
+    Value: !Ref RecipesTable
+  JobsTableName:
+    Value: !Ref JobsTable
+  IngredientAnalysesTableName:
+    Value: !Ref IngredientAnalysesTable
+  LogGroupName:
+    Value: !Ref BackendLogGroup

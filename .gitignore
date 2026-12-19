@@ -1,0 +1,41 @@
+# Secrets & Local Environment
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+!backend/.env.production.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+*.pem
+*.key
+
+# Temporary / Local Scratch Artifacts
+test.txt
+backend/python
+spa-function-response.txt
+*.log
+
+# Local Media & DB Storage
+backend/storage/videos/*
+backend/storage/images/*
+backend/storage/audio/*
+backend/storage/frames/*
+backend/storage/transcripts/*
+backend/storage/db/*
+!backend/storage/**/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+.vite/

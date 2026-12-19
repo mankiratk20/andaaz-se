@@ -1,0 +1,134 @@
+.recipes {
+  background: var(--white);
+}
+
+.recipes--cream {
+  background: var(--cream);
+  border-top: 1px solid rgba(41, 39, 32, 0.08);
+}
+
+.recipes__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.recipes__header .label {
+  margin-bottom: 1.25rem;
+}
+
+.recipes__note {
+  max-width: 24rem;
+  font-size: 0.96rem;
+  color: rgba(41, 39, 32, 0.78);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.recipes__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(1.25rem, 2.2vw, 2rem);
+}
+
+.recipe:nth-child(even) {
+  margin-top: clamp(1.5rem, 4.5vw, 3.5rem);
+}
+
+.recipes__grid--my .recipe:nth-child(even) {
+  margin-top: 0;
+}
+
+.recipe__card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.recipe__card-link {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.recipe .photo {
+  aspect-ratio: 4 / 5;
+  margin-bottom: 0.65rem;
+}
+
+.recipe__card:hover .photo img {
+  transform: scale(1.05);
+}
+
+.recipe__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.recipe__badge {
+  display: inline-block;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(216, 183, 123, 0.35);
+  color: #5c4012;
+}
+
+.recipe__badge--user {
+  background: rgba(38, 59, 43, 0.12);
+  color: var(--forest);
+}
+
+.recipe__region {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(41, 39, 32, 0.7);
+}
+
+.recipe__name {
+  margin: 0.15rem 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.4rem, 2.1vw, 1.8rem);
+  line-height: 1.15;
+}
+
+.recipe__line {
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: rgba(41, 39, 32, 0.8);
+}
+
+.recipe__view-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--terracotta);
+  transition: color 0.2s, gap 0.25s var(--ease-out);
+}
+
+.recipe__view-link:hover {
+  color: var(--forest);
+  gap: 0.7rem;
+}
+
+@media (max-width: 1024px) {
+  .recipes__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 580px) {
+  .recipes__grid { grid-template-columns: 1fr; }
+  .recipe:nth-child(even) { margin-top: 0; }
+}
