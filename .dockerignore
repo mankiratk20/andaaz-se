@@ -11,6 +11,7 @@ backend/.env.*
 !backend/.env.production.example
 backend/storage/
 backend/tests/
+backend/whisper_models/
 backend/python
 frontend/node_modules/
 frontend/dist/

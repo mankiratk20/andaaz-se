@@ -15,6 +15,7 @@ frontend/.env.*
 # Temporary / Local Scratch Artifacts
 test.txt
 backend/python
+backend/whisper_models/
 spa-function-response.txt
 *.log
 

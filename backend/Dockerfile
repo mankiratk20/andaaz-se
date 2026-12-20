@@ -17,7 +17,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PORT=8000 \
-    LOCAL_STORAGE_DIR=/tmp/andaaz-se-storage
+    LOCAL_STORAGE_DIR=/tmp/andaaz-se-storage \
+    WHISPER_MODEL_DIR=/app/whisper_models
 
 WORKDIR /app
 
@@ -31,7 +32,9 @@ COPY backend/requirements.txt ./requirements.txt
 # System ffmpeg is already installed above, so skip the ~78 MB imageio-ffmpeg wheel inside Linux containers
 RUN grep -vi '^imageio-ffmpeg' requirements.txt > /tmp/requirements-docker.txt \
     && pip install --no-cache-dir -r /tmp/requirements-docker.txt \
-    && rm -f /tmp/requirements-docker.txt
+    && rm -f /tmp/requirements-docker.txt \
+    && mkdir -p /app/whisper_models \
+    && python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8', download_root='/app/whisper_models')"
 
 COPY backend/app ./app
 COPY --from=frontend-builder /frontend/dist ./static_frontend

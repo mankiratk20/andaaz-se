@@ -33,6 +33,7 @@ from app.services.bedrock_service import BedrockService, sample_gajar_halwa_ingr
 from app.services.recipe_service import RecipeService, _from_dynamo_safe, _to_dynamo_safe
 from app.services.s3_service import StorageService
 from app.services.video_service import VideoService
+from app.services.video_transcription_service import VideoTranscriptionService
 from app.services.wispr_service import (
     WisprFlowService,
     build_demo_gajar_halwa_transcript,
@@ -61,6 +62,7 @@ class ProcessingService:
     def __init__(self) -> None:
         self.settings = get_settings()
         self.video_service = VideoService()
+        self.video_transcription_service = VideoTranscriptionService()
         self.wispr_service = WisprFlowService()
         self.bedrock_service = BedrockService()
         self.agent = RecipeStrandsAgent()
@@ -313,6 +315,28 @@ class ProcessingService:
                 except Exception as exc:
                     logger.warning(f"Wispr audio transcription unavailable for job {job_id}: {exc}")
                     transcribe_source = "no_spoken_transcript"
+            elif (
+                self.settings.enable_local_whisper
+                and extracted_audio_info
+                and extracted_audio_info.get("extracted")
+                and extracted_audio_info.get("local_path")
+            ):
+                audio_target = Path(extracted_audio_info["local_path"])
+                try:
+                    whisper_res = await asyncio.to_thread(
+                        self.video_transcription_service.transcribe_video_audio,
+                        audio_target,
+                        req.language,
+                    )
+                    transcript_segments = whisper_res.get("segments") or []
+                    if transcript_segments:
+                        detected_lang = whisper_res.get("detected_language") or "auto"
+                        transcribe_source = f"offline_whisper_{detected_lang}"
+                    else:
+                        transcribe_source = "no_spoken_speech_detected"
+                except Exception as exc:
+                    logger.warning(f"Offline video transcription failed for job {job_id}: {exc}")
+                    transcribe_source = "transcription_error"
             else:
                 transcribe_source = "no_spoken_transcript"
 
@@ -324,7 +348,7 @@ class ProcessingService:
                 (
                     f"Prepared {len(transcript_segments)} timestamped phrases ({transcribe_source})."
                     if transcript_segments
-                    else "No spoken transcript found; extracting video keyframes..."
+                    else "No spoken speech transcript obtained; extracting video keyframes..."
                 ),
             )
 
@@ -355,10 +379,16 @@ class ProcessingService:
                     if extracted_frames
                     else "No readable frames could be extracted, "
                 )
+                audio_was_extracted = bool(extracted_audio_info and extracted_audio_info.get("extracted"))
+                audio_note = (
+                    "An audio track was extracted from your video, but no clear spoken cooking words could be transcribed. "
+                    if audio_was_extracted
+                    else "No usable spoken audio track was found in this video. "
+                )
                 raise ValueError(
-                    f"Automatic video content understanding is disabled (Amazon Bedrock is not used). "
-                    f"{frame_note}and no spoken transcript was detected. Please enter or dictate the cooking instructions "
-                    "using Wispr Flow above, then click Generate Recipe from Video again."
+                    f"{audio_note}{frame_note}"
+                    "Please enter or dictate the cooking instructions using Wispr Flow above, "
+                    "then click Generate Recipe from Video again."
                 )
 
             resolved_recipe_name = req.recipe_name

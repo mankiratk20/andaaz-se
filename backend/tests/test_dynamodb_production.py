@@ -239,3 +239,116 @@ def test_spa_static_serving_and_api_route_precedence(tmp_path):
     asset = spa_client.get("/assets/app.js")
     assert asset.status_code == 200
     assert "andaaz" in asset.text
+
+
+def test_video_with_audio_generates_recipe_automatically_via_offline_whisper(monkeypatch, tmp_path):
+    """Uploading a cooking video with spoken audio auto-transcribes without needing typed instructions."""
+    from PIL import Image
+    from app.config import get_settings
+    from app.models.recipe import TranscriptSegment
+    from app.services.video_service import VideoService
+    from app.services.video_transcription_service import VideoTranscriptionService
+
+    settings = get_settings()
+    video_name = "test_spoken_salad.mp4"
+    video_path = settings.storage_path / "videos" / video_name
+    video_path.write_bytes(b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom")
+
+    audio_file = tmp_path / "extracted.wav"
+    audio_file.write_bytes(b"RIFF\x24\x00\x00\x00WAVEfmt ")
+
+    frame_file = tmp_path / "frame_01.jpg"
+    Image.new("RGB", (64, 64), color=(110, 170, 80)).save(frame_file, format="JPEG")
+
+    monkeypatch.setattr(
+        VideoService,
+        "extract_audio",
+        lambda self, vp, jid: {"extracted": True, "local_path": str(audio_file), "s3_key": None, "size_bytes": 20},
+    )
+    monkeypatch.setattr(
+        VideoService,
+        "extract_frames",
+        lambda self, vp, jid, num_frames=6: [
+            {
+                "frame_index": 0,
+                "seconds": 2.0,
+                "timestamp": "00:02",
+                "filename": f"{jid}_frame_01.jpg",
+                "local_path": str(frame_file),
+                "s3_key": None,
+                "image_url": f"/api/media/frames/{jid}_frame_01.jpg",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        VideoTranscriptionService,
+        "transcribe_video_audio",
+        lambda self, ap, language_hint="Punjabi": {
+            "segments": [
+                TranscriptSegment(
+                    id="seg_1",
+                    timestamp="00:02",
+                    seconds=2.0,
+                    original_phrase="Wash and chop fresh tomatoes and cucumber.",
+                    language="English",
+                    english_translation="Wash and chop fresh tomatoes and cucumber.",
+                    interpreted_instruction="Wash and chop fresh tomatoes and cucumber.",
+                    confidence="high",
+                ),
+                TranscriptSegment(
+                    id="seg_2",
+                    timestamp="00:08",
+                    seconds=8.0,
+                    original_phrase="Add a little salt and lemon juice, then mix well.",
+                    language="English",
+                    english_translation="Add a little salt and lemon juice, then mix well.",
+                    interpreted_instruction="Add a little salt and lemon juice, then mix well.",
+                    confidence="high",
+                ),
+            ],
+            "raw_text": "Wash and chop fresh tomatoes and cucumber. Add a little salt and lemon juice, then mix well.",
+            "detected_language": "en",
+            "resolved_language": "English",
+            "source": "offline_whisper_audio",
+        },
+    )
+
+    recipe_id = None
+    try:
+        gen_resp = client.post(
+            "/api/recipes/generate",
+            json={
+                "recipe_name": "Fresh Spoken Salad",
+                "language": "Punjabi",
+                "video_id": "vid_spoken_salad",
+                "video_filename": video_name,
+                "video_url": f"/api/media/videos/{video_name}",
+                "use_demo_scenario": False,
+            },
+        )
+        assert gen_resp.status_code == 202
+        job_id = gen_resp.json()["job_id"]
+
+        import time as _time
+
+        job = {}
+        for _ in range(40):
+            job = client.get(f"/api/processing/{job_id}").json()
+            if job["status"] in ("completed", "failed"):
+                break
+            _time.sleep(0.05)
+
+        assert job["status"] == "completed", job.get("error")
+        recipe_id = job["recipe_id"]
+        doc = client.get(f"/api/recipes/{recipe_id}").json()
+        assert doc["is_demo"] is False
+        assert doc["analysis_source"] == "offline_whisper_en"
+        assert len(doc["steps"]) == 2
+        ing_names = {i["name"] for i in doc["ingredients"]}
+        assert "Tomato" in ing_names
+        assert "Salt" in ing_names
+    finally:
+        if video_path.exists():
+            video_path.unlink()
+        if recipe_id:
+            client.delete(f"/api/recipes/{recipe_id}")

@@ -604,9 +604,9 @@ export default function CreateRecipePage() {
                       </button>
                     </div>
                     <p className="ed-help" style={{ margin: 0 }}>
-                      Your video and FFmpeg frames are saved privately (in S3 when configured). Enter or
-                      dictate cooking instructions with Wispr Flow on the left, then link extracted
-                      frames manually to matching steps on the recipe page.
+                      Your video and FFmpeg frames are saved privately (in S3 when configured). Spoken
+                      audio in the video is transcribed automatically to generate steps; you can also add
+                      or refine instructions on the left and link frames on the recipe page.
                     </p>
                   </div>
                 )}

@@ -10,6 +10,7 @@ imageio-ffmpeg>=0.6.0
 python-dotenv>=1.0.1
 pytest>=8.3.4
 httpx>=0.28.1
+faster-whisper>=1.1.0
 # Optional unofficial adapter for uploaded audio transcription via Wispr Flow desktop session:
 # Requires Python >=3.9, FFmpeg on PATH, and manual Wispr Flow desktop setup (see README.md).
 # wisprflow-sdk>=0.1.3

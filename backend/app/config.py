@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     dynamodb_ingredients_table: str = "andaaz_se_ingredient_analyses"
 
     enable_wispr_flow_sdk: bool = False
+    enable_local_whisper: bool = True
+    whisper_model_size: str = "base"
+    whisper_model_dir: str = "./whisper_models"
     enable_bedrock: bool = False
     bedrock_model_id: str = ""
     bedrock_text_model_id: str = ""
@@ -180,6 +183,20 @@ def check_wispr_sdk_available() -> Dict[str, Any]:
     }
 
 
+def check_whisper_available() -> Dict[str, Any]:
+    """Check whether offline `faster-whisper` video transcription is available."""
+    import importlib.util
+
+    settings = get_settings()
+    installed = importlib.util.find_spec("faster_whisper") is not None
+    return {
+        "enabled": settings.enable_local_whisper,
+        "installed": installed,
+        "model": settings.whisper_model_size,
+        "status": "ready_offline" if (settings.enable_local_whisper and installed) else "unavailable",
+    }
+
+
 def get_runtime_capabilities() -> Dict[str, Any]:
     """
     Return honest, transparent runtime integration status for the frontend and /api/health.
@@ -248,6 +265,7 @@ def get_runtime_capabilities() -> Dict[str, Any]:
                 "log_group": settings.cloudwatch_log_group,
             },
             "ffmpeg": ffmpeg_info,
+            "video_transcription": check_whisper_available(),
         },
         "setup_hint": (
             f"Private Amazon S3 bucket '{settings.s3_bucket_name}' ({settings.aws_region}) is active; "
