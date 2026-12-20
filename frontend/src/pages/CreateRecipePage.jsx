@@ -46,6 +46,7 @@ export default function CreateRecipePage() {
   const [transcriptSource, setTranscriptSource] = useState('live_dictation');
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState('');
   const [error, setError] = useState('');
   const [job, setJob] = useState(null);
   const [generatedRecipe, setGeneratedRecipe] = useState(null);
@@ -101,31 +102,45 @@ export default function CreateRecipePage() {
 
   // Poll real backend processing status whenever video job is running
   useEffect(() => {
-    if (!job || job.status === 'completed' || job.status === 'failed') return undefined;
+    if (!job?.job_id || job.status === 'completed' || job.status === 'failed') return undefined;
+
+    let cancelled = false;
+    let consecutiveFailures = 0;
+    const jobId = job.job_id;
 
     const timer = setInterval(async () => {
       try {
-        const latest = await api.getProcessingJob(job.job_id);
+        const latest = await api.getProcessingJob(jobId);
+        if (cancelled) return;
+        consecutiveFailures = 0;
         setJob(latest);
         if (latest.status === 'completed' && latest.recipe_id) {
           clearInterval(timer);
           const doc = await api.getRecipe(latest.recipe_id);
-          setGeneratedRecipe(doc);
-          setSubmitting(false);
+          if (!cancelled) {
+            setGeneratedRecipe(doc);
+            setSubmitting(false);
+          }
         } else if (latest.status === 'failed') {
           clearInterval(timer);
           setError(latest.error || 'Recipe generation failed.');
           setSubmitting(false);
         }
       } catch (err) {
-        clearInterval(timer);
-        setError(err.message);
-        setSubmitting(false);
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 4) {
+          clearInterval(timer);
+          setError(err.message);
+          setSubmitting(false);
+        }
       }
-    }, 800);
+    }, 1500);
 
-    return () => clearInterval(timer);
-  }, [job]);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [job?.job_id, job?.status]);
 
   const handleVideoFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -277,10 +292,12 @@ export default function CreateRecipePage() {
     try {
       let uploadResult = uploadedVideoMeta;
       if (videoFile && !uploadResult) {
+        setUploadNotice('Uploading cooking video to private storage...');
         uploadResult = await api.uploadMedia(videoFile, 'video');
         setUploadedVideoMeta(uploadResult);
       }
 
+      setUploadNotice('Starting recipe pipeline...');
       const startedJob = await api.generateRecipe({
         recipe_name: finalName,
         language,
@@ -301,8 +318,10 @@ export default function CreateRecipePage() {
         family_tips: familyTips.trim() || null,
         use_demo_scenario: demoMode,
       });
+      setUploadNotice('');
       setJob(startedJob);
     } catch (err) {
+      setUploadNotice('');
       setError(err.message);
       setSubmitting(false);
     }
@@ -603,6 +622,20 @@ export default function CreateRecipePage() {
                         {submitting ? 'Processing Video…' : 'Generate Recipe from Video'}
                       </button>
                     </div>
+                    {(uploadNotice || (job && job.status !== 'completed' && job.status !== 'failed')) && (
+                      <div className="ed-notice" style={{ marginTop: '0.25rem' }}>
+                        <div className="ed-notice__title">
+                          {uploadNotice ||
+                            ((job?.stages || []).find((s) => s.status === 'in_progress')?.detail ||
+                              `Processing (${job?.progress_pct ?? 0}%)…`)}
+                        </div>
+                        {job && (
+                          <p className="ed-help" style={{ margin: 0 }}>
+                            Progress: {job.progress_pct ?? 0}% — longer videos (5–7 min) can take ~1–2 minutes to transcribe.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     <p className="ed-help" style={{ margin: 0 }}>
                       Your video and FFmpeg frames are saved privately (in S3 when configured). Spoken
                       audio in the video is transcribed automatically to generate steps; you can also add

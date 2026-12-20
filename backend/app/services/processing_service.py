@@ -322,6 +322,13 @@ class ProcessingService:
                 and extracted_audio_info.get("local_path")
             ):
                 audio_target = Path(extracted_audio_info["local_path"])
+                self._set_stage(
+                    job,
+                    "speech_transcription",
+                    "in_progress",
+                    32,
+                    "Transcribing spoken cooking instructions from video audio...",
+                )
                 try:
                     whisper_res = await asyncio.to_thread(
                         self.video_transcription_service.transcribe_video_audio,

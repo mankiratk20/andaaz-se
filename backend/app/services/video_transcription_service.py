@@ -121,6 +121,7 @@ class VideoTranscriptionService:
                 size,
                 device="cpu",
                 compute_type="int8",
+                cpu_threads=2,
                 download_root=cache_dir,
             )
             VideoTranscriptionService._loaded_key = key
@@ -145,11 +146,14 @@ class VideoTranscriptionService:
         model = self._get_model()
         audio_input = self._load_pcm16_wav_as_float32(audio_path)
         prompt = (
-            "Traditional home cooking instructions in English, Hindi, or Punjabi: "
-            "wash, chop, grate, heat ghee or oil in a kadai, roast spices, add salt, turmeric, milk, sugar, mix and serve."
+            "Home cooking recipe steps: wash, chop, peel, grate, heat oil or ghee in a kadai, "
+            "roast spices, add salt, turmeric, chilli powder, tomatoes, water, cook, mix and serve."
         )
 
-        # Auto-detect spoken language cleanly; retry without VAD if strict VAD filtered soft voices
+        # Keep English fixed if selected; auto-detect for Punjabi/Hindi so mixed/accented audio never forces wrong script.
+        # task="translate" produces clean English cooking instructions directly in one fast pass (avoids Urdu script output).
+        lang_arg = "en" if (language_hint or "").strip().lower() == "english" else None
+
         raw_chunks: List[Tuple[float, str]] = []
         detected_code = None
         detected_prob = 0.0
@@ -158,9 +162,13 @@ class VideoTranscriptionService:
         for use_vad in (True, False):
             segs_iter, info = model.transcribe(
                 audio_input,
-                beam_size=2,
-                language=None,
+                beam_size=1,
+                best_of=1,
+                task="translate",
+                language=lang_arg,
                 vad_filter=use_vad,
+                vad_parameters={"min_silence_duration_ms": 600} if use_vad else None,
+                condition_on_previous_text=False,
                 initial_prompt=prompt,
             )
             detected_code = getattr(info, "language", None)
@@ -190,7 +198,35 @@ class VideoTranscriptionService:
         sentence_items = _merge_whisper_chunks(raw_chunks)
         resolved_lang = _WHISPER_LANG_CODE_MAP.get(detected_code or "", language_hint)
 
-        from app.agents.recipe_agent import _classify_sentence_action, _resolve_sentence_translation
+        from app.agents.recipe_agent import (
+            _classify_sentence_action,
+            _consolidate_related_sentences,
+            _resolve_sentence_translation,
+        )
+
+        # Consolidate adjacent Whisper chunks belonging to the same stage while preserving earliest timestamps
+        if len(sentence_items) > 1:
+            raw_phrases = [p for _, p in sentence_items]
+            consolidated_phrases = _consolidate_related_sentences(raw_phrases)
+            if consolidated_phrases and len(consolidated_phrases) < len(sentence_items):
+                remapped: List[Tuple[float, str]] = []
+                src_idx = 0
+                for c_phrase in consolidated_phrases:
+                    ts_val = sentence_items[min(src_idx, len(sentence_items) - 1)][0]
+                    remapped.append((ts_val, c_phrase))
+                    # Advance cursor past sentences absorbed into this consolidated stage
+                    consumed = 0
+                    c_lower = c_phrase.lower()
+                    while src_idx < len(sentence_items):
+                        frag = sentence_items[src_idx][1].strip().rstrip(".!?।").lower()
+                        if frag and frag[:24] in c_lower:
+                            src_idx += 1
+                            consumed += 1
+                        else:
+                            break
+                    if consumed == 0:
+                        src_idx += 1
+                sentence_items = remapped
 
         mean_lp = sum(avg_logprobs) / max(1, len(avg_logprobs))
         conf_level = "high" if mean_lp > -0.65 else ("medium" if mean_lp > -1.1 else "low")
